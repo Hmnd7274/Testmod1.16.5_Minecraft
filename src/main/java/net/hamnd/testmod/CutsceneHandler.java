@@ -11,6 +11,7 @@ import net.minecraft.client.MainWindow;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.AbstractGui;
 import net.minecraft.client.renderer.*;
+import net.minecraft.client.world.ClientWorld;
 import net.minecraft.util.Tuple;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Rotations;
@@ -46,6 +47,7 @@ public class CutsceneHandler {
     public static Vector3d pos = new Vector3d(x, 100, z);
     
     private static int height = 0;
+    private static World testWorld;
     /**
      * Yaw, Pitch, Roll
      */
@@ -53,14 +55,20 @@ public class CutsceneHandler {
     private static boolean isFalling;
 
     public static void triggerCutscene(World world, BlockPos scenePosition, Set<Tuple<BlockPos, Block>> allBlocks) {
-        TestMod.LOGGER.info("Cutscene Triggered");
+        TestMod.sendMessage("Cutscene Triggered");
 //        CutsceneOn = true;
 //        countdown = 180;
         // setInitalCamPos();
 //        InputDesactivator.setInputsDisabled(true, Minecraft.getInstance().player);
         width = 0;
         centerPos = new Vector3d(scenePosition.getX(), scenePosition.getY(), scenePosition.getZ());
+        TestMod.sendMessage("allBlocks=" + allBlocks + ", player=" + Minecraft.getInstance().player);
         treeBlocks = allBlocks.stream().filter((tuple) -> tuple.getA().getY() > scenePosition.getY()).collect(Collectors.toSet());
+        testangle = 0;
+        pivot = Minecraft.getInstance().player.blockPosition();
+        height = pivot.getY();
+        testWorld = world;
+        TestMod.sendMessage("world set " + (testWorld != null));
         treeFall(world, treeBlocks);
     }
 
@@ -89,8 +97,8 @@ public class CutsceneHandler {
     public static void onPlayer(PlayerInteractEvent.LeftClickEmpty event){
         if (!event.getPlayer().level.isClientSide) return;
         TestMod.sendMessage("LEFT CLICK");
-        CutsceneOn = false;
-        width = 0;
+//        CutsceneOn = false;
+//        width = 0;
     }
     
     private static int countdown = 0;
@@ -99,8 +107,9 @@ public class CutsceneHandler {
     public static void F(InputEvent.KeyInputEvent event){
         if (event.getKey() != GLFW.GLFW_KEY_F || event.getAction() != GLFW.GLFW_PRESS) return;
         TestMod.sendMessage("F PRESSED");
-        InputDesactivator.setInputsDisabled(true, Minecraft.getInstance().player);
-        countdown = 180;
+//        InputDesactivator.setInputsDisabled(true, Minecraft.getInstance().player);
+//        countdown = 180;
+        CutsceneOn = !CutsceneOn;
     }
 
     @SubscribeEvent
@@ -109,9 +118,9 @@ public class CutsceneHandler {
         TestMod.sendMessage("G PRESSED");
         if (!isFalling) {
             testangle = 0;
-            treeFall(Minecraft.getInstance().level, treeBlocks);
             pivot = Minecraft.getInstance().player.blockPosition();
             height = pivot.getY();
+            treeFall(testWorld, treeBlocks);
         } else
             isFalling = false;
     }
@@ -147,8 +156,9 @@ public class CutsceneHandler {
     }
 
     private static void treeFall(World world, Set<Tuple<BlockPos, Block>> blocks) {
-        blocks.forEach((tuple) -> {
-            world.removeBlock(tuple.getA(), false);;
+        TestMod.LOGGER.info("treeFall: clientSide=" + world.isClientSide + ", blocks=" + blocks.size());
+        blocks.forEach(t -> {
+            world.removeBlock(t.getA(), false);
         });
         isFalling = true;
     }

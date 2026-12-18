@@ -1,9 +1,7 @@
 package net.hamnd.testmod;
 
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.ITileEntityProvider;
-import net.minecraft.block.RotatedPillarBlock;
+import com.google.common.collect.Sets;
+import net.minecraft.block.*;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.nbt.CompoundNBT;
 import net.minecraft.state.EnumProperty;
@@ -11,12 +9,18 @@ import net.minecraft.state.StateContainer;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.Direction;
 import net.minecraft.util.IStringSerializable;
+import net.minecraft.util.Tuple;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.IBlockReader;
+import net.minecraft.world.ISeedReader;
 import net.minecraft.world.World;
 import net.minecraft.world.server.ServerWorld;
 
 import javax.annotation.Nullable;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
 public class SpiritualLogBlock extends RotatedPillarBlock implements ITileEntityProvider {
     
@@ -76,8 +80,26 @@ public class SpiritualLogBlock extends RotatedPillarBlock implements ITileEntity
         TestMod.sendMessage("from " + remaining + " to " + (remaining - 1));
         if (remaining != 1)
             treeData.remainingPerLayer.put(pos.getY(), remaining - 1);
-        else 
+        else {
+            TestMod.sendMessage("hit 0 -> triggercutscene");
+            treeData.cutsceneBlocks = getTreeUpperBlocks((ISeedReader) world, pos);
             treeData.triggerCutscene(world, pos);
+        }
+    }
+    
+    private Set<Tuple<BlockPos, Block>> getTreeUpperBlocks(ISeedReader world, BlockPos pos) {
+        Set<Tuple<BlockPos, Block>> answer = Sets.newHashSet();
+        for (int x = -30; x < 31; x++) {
+            for (int y = 1; y < 30; y++) {
+                for (int z = -30; z < 31; z++) {
+                    BlockPos newPos = pos.offset(x,y,z);
+                    Block block = world.getBlockState(newPos).getBlock();
+                    if (block == ModBlocks.SPIRIT_LOG.get() || block == ModBlocks.SPIRIT_LEAVES.get())
+                        answer.add(new Tuple<>(newPos, block));
+                }
+            }
+        }
+        return answer;
     }
 
     public static class SpiritualLogTileEntity extends TileEntity {

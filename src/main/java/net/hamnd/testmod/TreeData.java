@@ -20,6 +20,7 @@ public class TreeData {
     public void triggerCutscene(World world, BlockPos scenePosition) {
         if (triggered) return;
         triggered = true;
+        TestMod.sendMessage("treedata -> triggercutscene");
         CutsceneHandler.triggerCutscene(world, scenePosition, cutsceneBlocks);
     }
     
