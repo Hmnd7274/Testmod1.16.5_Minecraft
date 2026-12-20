@@ -12,7 +12,7 @@ import java.util.Map;
 public class TreeSaveData extends WorldSavedData {
     private static final String NAME = "testmod_trees";
     private final Map<Integer, TreeData> trees = new HashMap<>();
-    private static int nextId = 0;
+    private int nextId = 0;
 
     public TreeSaveData() { super(NAME); }
 
@@ -20,9 +20,10 @@ public class TreeSaveData extends WorldSavedData {
         return world.getDataStorage().computeIfAbsent(TreeSaveData::new, NAME);
     }
 
-    public static int getNewTreeDataIndex() {
+    public int getNewTreeDataIndex() {
         nextId++;
         TestMod.LOGGER.info("nextid = " + nextId);
+        setDirty();
         return nextId;
     }
     

@@ -3,7 +3,7 @@ package net.hamnd.testmod.commands;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.context.CommandContext;
-import net.hamnd.testmod.SpiritTreeSpawn;
+import net.hamnd.testmod.SpiritTreeSpawner;
 import net.hamnd.testmod.TestMod;
 import net.hamnd.testmod.world.gen.feature.ModConfiguredFeatures;
 import net.minecraft.command.CommandSource;
@@ -39,7 +39,7 @@ public class ModCommands {
                 source.getLevel().getChunkSource().getGenerator().getBaseHeight((int) source.getPosition().x, (int) source.getPosition().z, Heightmap.Type.WORLD_SURFACE_WG),
                 source.getPosition().z
         );
-        SpiritTreeSpawn.spawnTree(
+        SpiritTreeSpawner.spawnTree(
                 source.getLevel(),
                 source.getLevel().getRandom(),
                 new MutableBoundingBox(
@@ -61,7 +61,7 @@ public class ModCommands {
                     source.getLevel().getChunkSource().getGenerator().getBaseHeight((int) source.getPosition().x, (int) source.getPosition().z, Heightmap.Type.WORLD_SURFACE_WG),
                     source.getPosition().z
             );
-            SpiritTreeSpawn.spawnTree(
+            SpiritTreeSpawner.spawnTree(
                     source.getLevel(),
                     source.getLevel().getRandom(),
                     new MutableBoundingBox(
@@ -87,7 +87,7 @@ public class ModCommands {
                 source.getLevel().getChunkSource().getGenerator().getBaseHeight((int) source.getPosition().x, (int) source.getPosition().z, Heightmap.Type.WORLD_SURFACE_WG),
                 source.getPosition().z
         );
-        SpiritTreeSpawn.spawnTree(
+        SpiritTreeSpawner.spawnTree(
                 source.getLevel(),
                 source.getLevel().getRandom(),
                 new MutableBoundingBox(

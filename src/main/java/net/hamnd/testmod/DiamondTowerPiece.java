@@ -1,29 +1,19 @@
 package net.hamnd.testmod;
 
-import net.hamnd.testmod.world.gen.feature.ModConfiguredFeatures;
-import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
-import net.minecraft.block.material.Material;
 import net.minecraft.nbt.CompoundNBT;
-import net.minecraft.nbt.INBT;
 import net.minecraft.tags.BlockTags;
-import net.minecraft.util.Tuple;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkPos;
 import net.minecraft.util.math.MutableBoundingBox;
-import net.minecraft.util.math.vector.Vector3d;
-import net.minecraft.util.math.vector.Vector3f;
 import net.minecraft.world.ISeedReader;
-import net.minecraft.world.World;
 import net.minecraft.world.gen.ChunkGenerator;
 import net.minecraft.world.gen.Heightmap;
 import net.minecraft.world.gen.feature.structure.IStructurePieceType;
 import net.minecraft.world.gen.feature.structure.StructureManager;
 import net.minecraft.world.gen.feature.structure.StructurePiece;
-import net.minecraftforge.common.Tags;
 
-import java.time.Year;
 import java.util.*;
 
 public class DiamondTowerPiece extends StructurePiece {
@@ -66,7 +56,7 @@ public class DiamondTowerPiece extends StructurePiece {
         
         // Chaque chunk nettoie ses propres arbres et lianes, rayon 23 blocs
         clearTreesInBox(world, surfaceY, 23, box);
-        SpiritTreeSpawn.spawnTree(world, fixedRandom, box, new BlockPos(centerX, surfaceY, centerZ), 14, 4);
+        SpiritTreeSpawner.spawnTree(world.getLevel(), fixedRandom, box, new BlockPos(centerX, surfaceY, centerZ), 14, 4);
 
         return true;
     }

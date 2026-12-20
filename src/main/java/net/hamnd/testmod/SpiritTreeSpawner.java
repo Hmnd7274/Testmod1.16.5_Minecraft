@@ -22,50 +22,17 @@ import net.minecraft.world.gen.foliageplacer.JungleFoliagePlacer;
 import net.minecraft.world.gen.treedecorator.LeaveVineTreeDecorator;
 import net.minecraft.world.gen.treedecorator.TrunkVineTreeDecorator;
 import net.minecraft.world.gen.trunkplacer.StraightTrunkPlacer;
+import net.minecraft.world.server.ServerWorld;
 
 import java.util.*;
 
 import static net.minecraft.world.gen.feature.TreeFeature.isAirOrLeaves;
 
-public class SpiritTreeSpawn{
-    private static final List<Integer> littleBranchWL = Arrays.asList(3,4,4,4,5,5);
-    private static final List<Integer> mediumBranchWL = Arrays.asList(2,2,3,3,3);
-    private static final List<Integer> largeBranchWL = Arrays.asList(1,1,1,2,2,2,3);
-    private static final List<Integer> weightedListRoots = Arrays.asList(3,3,4,4,5);
-    private static final List<Integer> weightedListRootsGoDown = Arrays.asList(3,4,4,5);
+public class SpiritTreeSpawner {
     
-    private static final List<BlockPos> trunkOffsets = Arrays.asList(
-            new BlockPos(0,0,0),
-            new BlockPos(0,0,1),
-            new BlockPos(0,0,-1),
-            
-            new BlockPos(1,0,0),
-            new BlockPos(1,0,1),
-            new BlockPos(1,0,-1),
-            
-            new BlockPos(-1,0,0),
-            new BlockPos(-1,0,1),
-            new BlockPos(-1,0,-1)
-    );
-    
-//    public static final BlockState logState = ModBlocks.SPIRIT_LOG.get().defaultBlockState();
-//    public static final BlockState leaveState = ModBlocks.SPIRIT_LEAVES.get().defaultBlockState();
-
-//    private static List<BlockPos> trunkBlocks = Collections.emptyList();
-//    private static List<BlockPos> trunkLeaves = Collections.emptyList();
-
-    private static BlockState getLogState(SpiritualLogBlock.TreeParts part) {
-        return ModBlocks.SPIRIT_LOG.get().defaultBlockState().setValue(SpiritualLogBlock.PART, part);
-    }
-
-    private static BlockState getLeaveState() {
-        return ModBlocks.SPIRIT_LEAVES.get().defaultBlockState();
-    }
-
-    public static void spawnTree(ISeedReader world, Random rand,
+    public static void spawnTree(ServerWorld world, Random rand,
                                  MutableBoundingBox box,
                                  BlockPos pos, int treeHeight, int branch) {
-//        int treeHeight = 14;
         int foliageHeight = 3;
         Set<BlockPos> vineSetFoliage = Sets.newHashSet(); // placeLeavesRow() -> tous les blocs de feuilles
         Set<BlockPos> vineSetTrunk = Sets.newHashSet(); // placeTrunk() -> tous les blocs de log
@@ -86,7 +53,7 @@ public class SpiritTreeSpawn{
         ).decorators(ImmutableList.of(TrunkVineTreeDecorator.INSTANCE, LeaveVineTreeDecorator.INSTANCE)).build();
         
         // Place tronc, branches, racines, et récupère les foliage positions
-        getFoliages(world, rand, pos, vineSetTrunk, trunkLogs, treeHeight, branch)
+        new SpiritTreeSpawner(world, rand, pos, treeHeight, vineSetTrunk, branch).getFoliages(trunkLogs)
                 .forEach((foliage) -> {
                     myBlobFolPlacer.createFoliage(world, rand, baseTreeFeatureConfig, treeHeight, foliage,
                             myBlobFolPlacer.foliageRadius(rand, 0), foliageHeight, vineSetFoliage, box); // le 0 du foliage radius sert à rien il n'est pas utilisé par blob...
@@ -96,6 +63,7 @@ public class SpiritTreeSpawn{
         baseTreeFeatureConfig.decorators.forEach((treeDecorator) -> {
             treeDecorator.place(world, rand, Lists.newArrayList(vineSetTrunk), Lists.newArrayList(vineSetFoliage), new HashSet<>(), box);
         });
+        
         TestMod.LOGGER.info("[TestMod] SpiritTree generated at: {}; {}; {}", pos.getX(), pos.getY(), pos.getZ());
         Set<Tuple<BlockPos, SpiritualLogBlock.TreeParts>> setLogs = Sets.newHashSet();
         vineSetTrunk.forEach(position -> setLogs.add(new Tuple<>(position, world.getBlockState(position).getValue(SpiritualLogBlock.PART))));
@@ -107,13 +75,30 @@ public class SpiritTreeSpawn{
         CutsceneHandler.treeBlocks = allBlocks;
     }
     
-    public static List<JungleFoliagePlacer.Foliage> getFoliages(ISeedReader world, Random rand, BlockPos pos,
-                                                                Set<BlockPos> vineSetTrunk, Set<BlockPos> trunkLogs, int treeHeight, int branch) {
+    ServerWorld world;
+    Random rand;
+    BlockPos pos;
+    TreeData treeData;
+    int treeDataId;
+    int treeHeight;
+    int branch;
+    Set<BlockPos> vineSetTrunk;
+    
+    private SpiritTreeSpawner(ServerWorld w, Random r, BlockPos p, int height, Set<BlockPos> set, int b) {
+        world = w;
+        rand = r;
+        pos = p;
+        treeData = new TreeData();
+        treeDataId = TreeSaveData.get(world).getNewTreeDataIndex();
+        treeHeight = height;
+        branch = b;
+        vineSetTrunk = set;
+        TreeSaveData.get(world.getLevel()).registerNewTree(treeDataId, treeData);
+    }
+    
+    public List<JungleFoliagePlacer.Foliage> getFoliages(Set<BlockPos> trunkLogs) {
         
         List<JungleFoliagePlacer.Foliage> foliagePlacerList = Lists.newArrayList();
-
-        TreeData treeData = new TreeData();
-        int treeDataId = TreeSaveData.getNewTreeDataIndex();
         
         // 1️⃣ Générer le tronc principal
         for (int y = 0; y < treeHeight; y++) {
@@ -123,18 +108,17 @@ public class SpiritTreeSpawn{
             
             for (BlockPos trunkOffset : trunkOffsets) {
                 BlockPos newPos = logPos.offset(trunkOffset);
-                placeLog(world, newPos, getLogState(SpiritualLogBlock.TreeParts.TRUNK), vineSetTrunk); // pose un bloc de bois
+                placeLog(world, newPos, getLogState(SpiritualLogBlock.TreeParts.TRUNK)); // pose un bloc de bois
                 trunkLogs.add(newPos);
                 ((SpiritualLogBlock.SpiritualLogTileEntity) world.getBlockEntity(newPos)).setTreeId(treeDataId);
             }
-            TreeSaveData.get(world.getLevel()).registerNewTree(treeDataId, treeData);
         }
 
         // Générer les raçines
-        placeRoots(world, rand, pos, vineSetTrunk);
+        placeRoots();
 
-        // 2️⃣ Générer des petites branches qui montent
-        placeBranches(branch, world, rand, pos, vineSetTrunk, treeHeight, foliagePlacerList);
+        // 2️⃣ Générer les branches
+        placeBranches(foliagePlacerList);
         
         // Couronne de feuillage au sommet
 //        placeCanopy(world, pos.above(height - 2),9, 4);
@@ -142,7 +126,7 @@ public class SpiritTreeSpawn{
         return foliagePlacerList;
     }
 
-    private static void placeRoots(ISeedReader world, Random rand, BlockPos pos, Set<BlockPos> vineSetTrunk) {
+    private void placeRoots() {
 
         int random = weightedListRoots.get(rand.nextInt(weightedListRoots.size()));
 
@@ -159,7 +143,7 @@ public class SpiritTreeSpawn{
 
             int length = 10 + rand.nextInt(4); // longueur de la racine
 
-            BlockPos branchIni = getClosestTrunkBlock(length, 0, angle, pos);
+            BlockPos branchIni = getClosestTrunkBlock(length, 0, angle);
 
             int dy = 0;
             int dx = (int) Math.round(MathHelper.cos(angle) * (length / 3.0) * 2);
@@ -168,7 +152,7 @@ public class SpiritTreeSpawn{
 
 //            Calculator.sendMsg("start= " + branchIni + "\nend= " + branchEnd + "\n");
             // Placer les blocs de la racine entre currentPos et nextPos
-            BlockPos branchStart = placeRootSegment(world, rand, branchIni, branchEnd, false, vineSetTrunk);
+            BlockPos branchStart = placeRootSegment(branchIni, branchEnd, false);
 
             dy = -3;
             dx = (int) Math.round(MathHelper.cos(angle) * (length / 3.0));
@@ -176,12 +160,11 @@ public class SpiritTreeSpawn{
             branchEnd = branchStart.offset(dx, dy, dz);
 
 //            Calculator.sendMsg("start= " + branchIni + "\nend= " + branchEnd + "\n");
-            placeRootSegment(world, rand, branchStart, branchEnd, true, vineSetTrunk);
+            placeRootSegment(branchStart, branchEnd, true);
         }
     }
 
-    private static BlockPos placeRootSegment(ISeedReader world, Random rand, BlockPos start,
-                                             BlockPos end, boolean canGoUnderground, Set<BlockPos> vineSetTrunk) {
+    private BlockPos placeRootSegment(BlockPos start, BlockPos end, boolean canGoUnderground) {
         int dx = end.getX() - start.getX();
         int dy = end.getY() - start.getY();
         int dz = end.getZ() - start.getZ();
@@ -236,7 +219,7 @@ public class SpiritTreeSpawn{
             }
 
             BlockState rotatedLogState = getLogState(start, end, SpiritualLogBlock.TreeParts.ROOT);
-            placeLog(world, pos, rotatedLogState, vineSetTrunk);
+            placeLog(world, pos, rotatedLogState);
 
             x += xStep;
             y += yStep;
@@ -245,8 +228,7 @@ public class SpiritTreeSpawn{
         return pos;
     }
     
-    private static void placeBranches(int branch, ISeedReader world, Random rand, BlockPos treeInitPos, Set<BlockPos> vineSetTrunk,
-                                      int treeHeight, List<JungleFoliagePlacer.Foliage> foliagePlacerList) {
+    private void placeBranches(List<JungleFoliagePlacer.Foliage> foliagePlacerList) {
         int minHeight = 4;
         int yAvailable = treeHeight - minHeight;
         int bottomY = ((yAvailable * 4) / 10);
@@ -262,24 +244,18 @@ public class SpiritTreeSpawn{
         
         switch (branch) {
             case 4:
-                placeBottomBranches(world, rand, treeInitPos, vineSetTrunk, foliagePlacerList,
-                        treeHeight, minHeight, minHeight + bottomY);
-                placeMiddleBranches(world, rand, treeInitPos, vineSetTrunk, foliagePlacerList,
-                        treeHeight, minHeight + bottomY, minHeight + middleY);
-                placeTopBranches(world, rand, treeInitPos, vineSetTrunk, foliagePlacerList,
-                        treeHeight, minHeight + middleY, minHeight + topY);
+                placeBranchType(foliagePlacerList, minHeight + middleY, minHeight + topY, BranchType.TOP);
+                placeBranchType(foliagePlacerList, minHeight + bottomY, minHeight + middleY, BranchType.MID);
+                placeBranchType(foliagePlacerList, minHeight, minHeight + bottomY, BranchType.BOT);
                 break;
             case 3:
-                placeTopBranches(world, rand, treeInitPos, vineSetTrunk, foliagePlacerList,
-                        treeHeight, minHeight + middleY, minHeight + topY);
+                placeBranchType(foliagePlacerList, minHeight + middleY, minHeight + topY, BranchType.TOP);
                 break;
             case 2:
-                placeMiddleBranches(world, rand, treeInitPos, vineSetTrunk, foliagePlacerList,
-                        treeHeight, minHeight + bottomY, minHeight + middleY);
+                placeBranchType(foliagePlacerList, minHeight + bottomY, minHeight + middleY, BranchType.MID);
                 break;
             case 1:
-                placeBottomBranches(world, rand, treeInitPos, vineSetTrunk, foliagePlacerList,
-                        treeHeight, minHeight, minHeight + bottomY);
+                placeBranchType(foliagePlacerList, minHeight, minHeight + bottomY, BranchType.BOT);
                 break;
         }
         
@@ -341,91 +317,135 @@ public class SpiritTreeSpawn{
 //            }
 //        }
     }
-    
-    private static void placeBottomBranches(ISeedReader world, Random rand, BlockPos treeInitPos, Set<BlockPos> vineSetTrunk,
-                                            List<JungleFoliagePlacer.Foliage> foliagePlacerList, int treeHeight, int minHeight, int maxHeight) {
-        // Petite branche en haut
-        float baseAngle = rand.nextFloat() * ((float) Math.PI * 2F);
-        float lastSpacing = 0;
-        for (int startBranchY = minHeight; startBranchY < maxHeight; startBranchY += 2) {
 
-            int length = 9 + rand.nextInt(5);
-            int numberOfBranches = largeBranchWL.get(rand.nextInt(largeBranchWL.size()));
-            int DY = treeHeight - startBranchY - 2 - rand.nextInt(2);
+    private void placeBranchType(List<JungleFoliagePlacer.Foliage> foliagePlacerList, int minHeight, int maxHeight, BranchType type) {
+        float baseAngle = rand.nextFloat() * ((float) Math.PI * 2F);
+        int length = 0;
+        int numberOfBranches = 0;
+        int DY = 0;
+        float lastSpacing = 0;
+        float spacing;
+        switch (type) {
+            case TOP:
+                length = 5 + rand.nextInt(2);
+                numberOfBranches = littleBranchWL.get(rand.nextInt(littleBranchWL.size()));
+                break;
+            case MID:
+                length = 6 + rand.nextInt(4);
+                numberOfBranches = mediumBranchWL.get(rand.nextInt(mediumBranchWL.size()));
+                break;
+            case BOT:
+                length = 9 + rand.nextInt(5);
+                numberOfBranches = largeBranchWL.get(rand.nextInt(largeBranchWL.size()));
+                break;
+        }
+        for (int startBranchY = minHeight; startBranchY < maxHeight; startBranchY += 2) {
             baseAngle = baseAngle + (lastSpacing / 2);
-            float spacing = (float)(2F * Math.PI) / numberOfBranches;
-            
+            spacing = (float)(2F * Math.PI) / numberOfBranches;
+            switch (type) {
+                case TOP:
+                    DY = treeHeight - startBranchY;
+                    break;
+                case MID:
+                    DY = treeHeight - startBranchY - 1 - rand.nextInt(2);
+                    break;
+                case BOT:
+                    DY = treeHeight - startBranchY - 2 - rand.nextInt(2);
+                    break;
+            }
+
             for (int branchNum = 0; branchNum < numberOfBranches; branchNum++) {
                 float angle = baseAngle + spacing * branchNum;
-                   foliagePlacerList.add(new JungleFoliagePlacer.Foliage(
-                           placeOneBranch(world, rand, vineSetTrunk, foliagePlacerList, length, angle, DY, startBranchY, treeInitPos),
-                           0,
-                           false
-                   ));
-//                placeOneBranch(world, rand, vineSetTrunk, foliagePlacerList, length, angle, DY, startBranchY, treeInitPos);
+                foliagePlacerList.add(new JungleFoliagePlacer.Foliage(
+                        placeOneBranch(foliagePlacerList, length, angle, DY, startBranchY),
+                        0,
+                        false
+                ));
             }
             lastSpacing = spacing;
         }
     }
-
-    private static void placeMiddleBranches(ISeedReader world, Random rand, BlockPos treeInitPos, Set<BlockPos> vineSetTrunk,
-                                            List<JungleFoliagePlacer.Foliage> foliagePlacerList, int treeHeight, int minHeight, int maxHeight) {
-        // Petite branche en haut
-        float baseAngle = rand.nextFloat() * ((float) Math.PI * 2F);
-        float lastSpacing = 0;
-        for (int startBranchY = minHeight; startBranchY < maxHeight; startBranchY += 2) {
-
-            int length = 6 + rand.nextInt(4);
-            int numberOfBranches = mediumBranchWL.get(rand.nextInt(mediumBranchWL.size()));
-            int DY = treeHeight - startBranchY - 1 - rand.nextInt(2);
-            baseAngle = baseAngle + (lastSpacing / 2);
-            float spacing = (float)(2F * Math.PI) / numberOfBranches;
-
-            for (int branchNum = 0; branchNum < numberOfBranches; branchNum++) {
-                float angle = baseAngle + spacing * branchNum;
-                   foliagePlacerList.add(new JungleFoliagePlacer.Foliage(
-                           placeOneBranch(world, rand, vineSetTrunk, foliagePlacerList, length, angle, DY, startBranchY, treeInitPos),
-                           0,
-                           false
-                   ));
+    
+//    private void placeBottomBranches(List<JungleFoliagePlacer.Foliage> foliagePlacerList, int minHeight, int maxHeight) {
+//        // Petite branche en haut
+//        float baseAngle = rand.nextFloat() * ((float) Math.PI * 2F);
+//        float lastSpacing = 0;
+//        for (int startBranchY = minHeight; startBranchY < maxHeight; startBranchY += 2) {
+//
+//            int length = 9 + rand.nextInt(5);
+//            int numberOfBranches = largeBranchWL.get(rand.nextInt(largeBranchWL.size()));
+//            int DY = treeHeight - startBranchY - 2 - rand.nextInt(2);
+//            baseAngle = baseAngle + (lastSpacing / 2);
+//            float spacing = (float)(2F * Math.PI) / numberOfBranches;
+//            
+//            for (int branchNum = 0; branchNum < numberOfBranches; branchNum++) {
+//                float angle = baseAngle + spacing * branchNum;
+//                   foliagePlacerList.add(new JungleFoliagePlacer.Foliage(
+//                           placeOneBranch(foliagePlacerList, length, angle, DY, startBranchY),
+//                           0,
+//                           false
+//                   ));
 ////                placeOneBranch(world, rand, vineSetTrunk, foliagePlacerList, length, angle, DY, startBranchY, treeInitPos);
-            }
-            lastSpacing = spacing;
-        }
-    }
-
-    private static void placeTopBranches(ISeedReader world, Random rand, BlockPos treeInitPos, Set<BlockPos> vineSetTrunk,
-                                            List<JungleFoliagePlacer.Foliage> foliagePlacerList, int treeHeight, int minHeight, int maxHeight) {
-        // Petite branche en haut
-        float baseAngle = rand.nextFloat() * ((float) Math.PI * 2F);
-        float lastSpacing = 0;
-        for (int startBranchY = minHeight; startBranchY < maxHeight; startBranchY += 2) {
-
-            int length = 5 + rand.nextInt(2);
-            int numberOfBranches = littleBranchWL.get(rand.nextInt(littleBranchWL.size()));
-            int DY = treeHeight - startBranchY;
-            baseAngle = baseAngle + (lastSpacing / 2);
-            float spacing = (float)(2F * Math.PI) / numberOfBranches;
-
-            for (int branchNum = 0; branchNum < numberOfBranches; branchNum++) {
-                float angle = baseAngle + spacing * branchNum;
-                   foliagePlacerList.add(new JungleFoliagePlacer.Foliage(
-                           placeOneBranch(world, rand, vineSetTrunk, foliagePlacerList, length, angle, DY, startBranchY, treeInitPos),
-                           0,
-                           false
-                   ));
-//                placeOneBranch(world, rand, vineSetTrunk, foliagePlacerList, length, angle, DY, startBranchY, treeInitPos);
-            }
-            lastSpacing = spacing;
-        }
-    }
+//            }
+//            lastSpacing = spacing;
+//        }
+//    }
+//
+//    private void placeMiddleBranches(List<JungleFoliagePlacer.Foliage> foliagePlacerList, int minHeight, int maxHeight) {
+//        // Petite branche en haut
+//        float baseAngle = rand.nextFloat() * ((float) Math.PI * 2F);
+//        float lastSpacing = 0;
+//        for (int startBranchY = minHeight; startBranchY < maxHeight; startBranchY += 2) {
+//
+//            int length = 6 + rand.nextInt(4);
+//            int numberOfBranches = mediumBranchWL.get(rand.nextInt(mediumBranchWL.size()));
+//            int DY = treeHeight - startBranchY - 1 - rand.nextInt(2);
+//            baseAngle = baseAngle + (lastSpacing / 2);
+//            float spacing = (float)(2F * Math.PI) / numberOfBranches;
+//
+//            for (int branchNum = 0; branchNum < numberOfBranches; branchNum++) {
+//                float angle = baseAngle + spacing * branchNum;
+//                   foliagePlacerList.add(new JungleFoliagePlacer.Foliage(
+//                           placeOneBranch(foliagePlacerList, length, angle, DY, startBranchY),
+//                           0,
+//                           false
+//                   ));
+////                placeOneBranch(world, rand, vineSetTrunk, foliagePlacerList, length, angle, DY, startBranchY, treeInitPos);
+//            }
+//            lastSpacing = spacing;
+//        }
+//    }
+//
+//    private void placeTopBranches(List<JungleFoliagePlacer.Foliage> foliagePlacerList, int minHeight, int maxHeight) {
+//        // Petite branche en haut
+//        float baseAngle = rand.nextFloat() * ((float) Math.PI * 2F);
+//        float lastSpacing = 0;
+//        for (int startBranchY = minHeight; startBranchY < maxHeight; startBranchY += 2) {
+//
+//            int length = 5 + rand.nextInt(2);
+//            int numberOfBranches = littleBranchWL.get(rand.nextInt(littleBranchWL.size()));
+//            int DY = treeHeight - startBranchY;
+//            baseAngle = baseAngle + (lastSpacing / 2);
+//            float spacing = (float)(2F * Math.PI) / numberOfBranches;
+//
+//            for (int branchNum = 0; branchNum < numberOfBranches; branchNum++) {
+//                float angle = baseAngle + spacing * branchNum;
+//                   foliagePlacerList.add(new JungleFoliagePlacer.Foliage(
+//                           placeOneBranch(foliagePlacerList, length, angle, DY, startBranchY),
+//                           0,
+//                           false
+//                   ));
+////                placeOneBranch(world, rand, vineSetTrunk, foliagePlacerList, length, angle, DY, startBranchY, treeInitPos);
+//            }
+//            lastSpacing = spacing;
+//        }
+//    }
     
-    private static BlockPos placeOneBranch(ISeedReader world, Random rand, Set<BlockPos> vineSetTrunk,
-                                           List<JungleFoliagePlacer.Foliage> foliagePlacerList,
-                                           int length, float angle, int DY, int startBranchY, BlockPos treeInitPos) {
+    private BlockPos placeOneBranch(List<JungleFoliagePlacer.Foliage> foliagePlacerList,
+                                           int length, float angle, int DY, int startBranchY) {
         // Build les pos de fin et début
-        BlockPos branchStart = getClosestTrunkBlock(length, startBranchY, angle, treeInitPos);
-        BlockPos branchEnd = treeInitPos.offset(
+        BlockPos branchStart = getClosestTrunkBlock(length, startBranchY, angle);
+        BlockPos branchEnd = pos.offset(
                 (MathHelper.cos(angle) * length),
                 startBranchY + DY,
                 (MathHelper.sin(angle) * length)
@@ -464,7 +484,7 @@ public class SpiritTreeSpawn{
     }
 
 
-    private static BlockState placeBranchSegment(ISeedReader world, Random rand, BlockPos start, BlockPos end,
+    private BlockState placeBranchSegment(ISeedReader world, Random rand, BlockPos start, BlockPos end,
                                     List<JungleFoliagePlacer.Foliage> foliagePlacerList, Set<BlockPos> vineSetTrunk,
                                                  BlockState lastRotatedBlockState) {
         int dx = end.getX() - start.getX();
@@ -494,10 +514,10 @@ public class SpiritTreeSpawn{
             BlockPos pos = new BlockPos(Math.round(x), Math.round(y), Math.round(z));
             
             if (i == 0 && lastRotatedBlockState != null) {
-                placeLog(world, pos, lastRotatedBlockState, vineSetTrunk);
+                placeLog(world, pos, lastRotatedBlockState);
             }
             else {
-                placeLog(world, pos, rotatedLogState, vineSetTrunk);
+                placeLog(world, pos, rotatedLogState);
             }
 
             // si un foliage doit être posé, qu'il n'est pas posé et que le block est la bonne pos
@@ -513,7 +533,7 @@ public class SpiritTreeSpawn{
         return rotatedLogState;
     }
     
-    private static void placeCanopy(ISeedReader world, BlockPos start, int radius, int height) {
+    private void placeCanopy(ISeedReader world, BlockPos start, int radius, int height) {
         List<BlockPos> positions = new ArrayList<>();
 
         for (int y = 0; y < height; y++) {
@@ -540,7 +560,7 @@ public class SpiritTreeSpawn{
         }
     }
     
-    public static BlockPos getClosestTrunkBlock(int length, int height, float angle, BlockPos treeInitPos) {
+    public BlockPos getClosestTrunkBlock(int length, int height, float angle) {
         BlockPos closestOffset = new BlockPos(0, 0, 0);
         
         BlockPos target = new BlockPos(
@@ -558,7 +578,7 @@ public class SpiritTreeSpawn{
             }
         }
         
-        return treeInitPos.offset(closestOffset.above(height));
+        return pos.offset(closestOffset.above(height));
     }
 
     /**
@@ -577,9 +597,14 @@ public class SpiritTreeSpawn{
 
         return getLogState(part).setValue(RotatedPillarBlock.AXIS, axis);
     }
-
-
-    private static void placeLog(ISeedReader world, BlockPos pos, BlockState state, Set<BlockPos> vineSetTrunk) {
+    
+    private enum BranchType {
+        TOP,
+        MID,
+        BOT;
+    }
+    
+    private void placeLog(ISeedReader world, BlockPos pos, BlockState state) {
         if (world.getBlockState(pos).getBlock() != ModBlocks.SPIRIT_LOG.get()) {
             world.setBlock(pos, state, 3);
             vineSetTrunk.add(pos);
@@ -590,6 +615,34 @@ public class SpiritTreeSpawn{
         if (world.getBlockState(pos) != ModBlocks.SPIRIT_LOG.get().defaultBlockState()) {
             world.setBlock(pos, state, 3);
         }
+    }
+
+    private static final List<Integer> littleBranchWL = Arrays.asList(3,4,4,4,5,5);
+    private static final List<Integer> mediumBranchWL = Arrays.asList(2,2,3,3,3);
+    private static final List<Integer> largeBranchWL = Arrays.asList(1,1,1,2,2,2,3);
+    private static final List<Integer> weightedListRoots = Arrays.asList(3,3,4,4,5);
+    private static final List<Integer> weightedListRootsGoDown = Arrays.asList(3,4,4,5);
+
+    private static final List<BlockPos> trunkOffsets = Arrays.asList(
+            new BlockPos(0,0,0),
+            new BlockPos(0,0,1),
+            new BlockPos(0,0,-1),
+
+            new BlockPos(1,0,0),
+            new BlockPos(1,0,1),
+            new BlockPos(1,0,-1),
+
+            new BlockPos(-1,0,0),
+            new BlockPos(-1,0,1),
+            new BlockPos(-1,0,-1)
+    );
+
+    private static BlockState getLogState(SpiritualLogBlock.TreeParts part) {
+        return ModBlocks.SPIRIT_LOG.get().defaultBlockState().setValue(SpiritualLogBlock.PART, part);
+    }
+
+    private static BlockState getLeaveState() {
+        return ModBlocks.SPIRIT_LEAVES.get().defaultBlockState();
     }
 
     public static boolean isReplaceableAtCustom(IWorldGenerationBaseReader reader, BlockPos pos) {
